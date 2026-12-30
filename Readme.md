@@ -1,73 +1,50 @@
-# Twitter Disaster Analysis
-## Overview
-- This project aims to analyze and classify tweets to determine if they are disaster or not. 
-- It employs a variety of machine learning, deep learning models and ensemble methods to assess which models perform best in natural language processing and sentiment classification tasks.
+# Disaster tweet classifier
 
-## Code Structure
+Is a tweet reporting a real disaster? A TF-IDF baseline and a fine-tuned DistilBERT,
+compared on a test set with no duplicate leakage, with a local demo.
 
-### 1. Installation and Imports
-- **Dependencies**: Uses libraries such as **nltk, pandas, numpy, scikit-learn, seaborn, matplotlib, tensorflow.keras, imblearn, and xgboost.**
-- **Installation Commands**: Necessary library installation commands are provided, commented out for optional execution as required.
-### 2. Data Preprocessing
-- **Loading Data**: Tweets are loaded from a CSV file tweets.csv.
-- **Cleaning Data**: Removes empty rows and incorrect data types. Columns needed for analysis are converted to appropriate data types.
-- **Text Preprocessing**: Includes tokenization, removal of stopwords, and lemmatization of tweet texts.
-### 3. Feature Engineering
-- **Vectorization**: Text data is transformed into a numerical format using TF-IDF vectorization.
+## Results
 
-### 4. Model Training and Evaluation
+Test set: 1,517 tweets, 249 of them disasters.
 
-#### Models Trained and Evaluated:
+| Model | F1 (95% CI) | Precision | Recall | PR-AUC (95% CI) | ECE |
+|---|---|---|---|---|---|
+| TF-IDF + logistic regression | 0.565 (0.506 to 0.621) | 0.698 | 0.474 | 0.672 (0.613 to 0.727) | 0.086 |
+| DistilBERT | 0.670 (0.624 to 0.716) | 0.641 | 0.703 | 0.770 (0.722 to 0.815) | 0.043 |
 
-- **Logistic Regression**: Serves as a baseline for binary classification.
+DistilBERT's gain in F1 is +0.057 to +0.156 (95% paired bootstrap). It finds more disasters
+(175 of 249, against 118) at the cost of more false alarms (98, against 51).
 
-- **Decision Tree Classifier**: Provides insight into feature importance and decision process.
+Earlier versions of this project reported up to 98% accuracy. That came from duplicating
+disaster tweets before the train/test split, so those numbers are not comparable.
 
-- **Random Forest Classifier**: Used for its robustness and effectiveness in handling overfitting.
+## Run it
 
-- **Gradient Boosting Classifier**: A strong learner utilizing weak learners sequentially for improved prediction accuracy.
+Python 3.11. A GPU is optional but speeds up training.
 
-- **Support Vector Machine (SVM)**: Effective in high-dimensional spaces typical of text data.
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124
+pip install -r requirements.txt
 
-- **XGBoost (Extreme Gradient Boosting)**: An optimized distributed gradient boosting library designed to be highly efficient, flexible, and portable.
+python -m src.data               # write data/splits.csv
+python -m src.train_baseline
+python -m src.train_transformer  # downloads distilbert-base-uncased
+python -m src.evaluate           # write reports/
+python app.py                    # demo at http://127.0.0.1:7860
+pytest
+```
 
-- **Deep Learning Model (CNN)**: A convolutional neural network that captures spatial hierarchy in text data for classification.
+Trained weights are not in git, so train both models before starting the demo.
 
-- **Voting Classifier**: Combines predictions from the various models to improve accuracy through a majority voting system.
+## Method
 
-**AdaBoost Classifier**: Boosts the performance of decision trees by focusing on incorrectly classified instances in successive iterations.
+- **Duplicates:** tweets are compared ignoring case, links, mentions and punctuation, then
+  grouped when their character n-gram cosine similarity is 0.8 or more. One tweet per group
+  is kept, and groups with conflicting labels are dropped. 11,370 rows become 10,108.
+- **Split:** stratified 70/15/15, saved in `data/splits.csv`.
+- **Tuning:** model settings, epoch, seed, temperature and decision threshold are chosen on
+  validation data. The test set is used only by `src/evaluate.py`.
 
-
-#### Evaluation: Each model is evaluated using metrics such as accuracy, precision, recall, and F1-score.
-
-### 5. Visualization
-- **Performance Metrics Visualization**: Bar charts are used to visually compare model performance across various metrics.
-### 6. Model Serialization
-- **Saving Models**: Trained models are saved to disk for future use without the need for retraining.
-
-
-## Input and Output
-- **Input**: The input is a CSV file containing tweet text and a binary target indicating whether the tweet is related to a real disaster.
-
-- **Output**: Outputs include performance metrics for each model, visualizations of these metrics, and serialized models.
-
-## Achievements
-
-- Trained and evaluated a wide array of machine learning and deep learning models, including ensemble methods and a deep learning approach.
-
-- Visual comparison of model efficacy using precision, recall, and F1-scores.
-
-## How to Run
-- Install necessary dependencies. 
-
-- The ipnyb and csv file should be in the same folder
-
-- Run each cell in the notebook sequentially from data loading, preprocessing, to model evaluation.
-
-- Examine the output metrics and visualizations directly in the notebook or from the generated files.
-
-
-
-## Files Included
-- **SMM_final_project.ipynb**: The main project notebook.
-- **Dataset** : Data used.
+See [MODEL_CARD.md](MODEL_CARD.md) for limits and `reports/errors.csv` for the mistakes.
