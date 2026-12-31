@@ -13,6 +13,19 @@ EXAMPLES = [
 ]
 
 
+MIN_POINTS = 1.0  # smaller changes are not worth naming
+
+
+def summarize(influence):
+    """Name the words that move P(disaster) the most, in percentage points."""
+    ranked = sorted(influence, key=lambda item: abs(item[1]), reverse=True)[:3]
+    named = [f"**{word.strip()}** {change * 100:+.1f}" for word, change in ranked
+             if abs(change) * 100 >= MIN_POINTS]
+    if not named:
+        return "No single word changes the score by 1 point or more."
+    return "Most influential words (points): " + ", ".join(named)
+
+
 def explain(classifier, text):
     """Verdict plus each word's influence: the drop in P(disaster) when it is removed."""
     words = text.split()[:MAX_WORDS]
@@ -22,7 +35,7 @@ def explain(classifier, text):
     verdict = (f"### {'Disaster' if disaster else 'Not a disaster'}\n"
                f"P(disaster) = {p[0]:.1%} (decision threshold {classifier.threshold:.1%})")
     highlights = [(word + " ", float(p[0] - without)) for word, without in zip(words, p[1:])]
-    return verdict, highlights
+    return f"{verdict}\n\n{summarize(highlights)}", highlights
 
 
 def classify(text):
@@ -33,7 +46,8 @@ def classify(text):
 
 with gr.Blocks(title="Disaster tweet classifier") as demo:
     gr.Markdown("# Disaster tweet classifier\nIs a tweet reporting a real disaster? "
-                "A research demo, not for emergency use.")
+                "A research demo, not for emergency use.\n\n"
+                "Highlights: **red** words raise the disaster score, **blue** words lower it.")
     box = gr.Textbox(label="Tweet", lines=3, max_length=500)
     button = gr.Button("Classify", variant="primary")
     outputs = []
